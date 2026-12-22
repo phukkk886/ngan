@@ -36,6 +36,7 @@
         <label id="moodBox"><span>Êm</span><input id="mood" type="range" min="0" max="100" aria-label="Tâm trạng, từ êm đến sôi động"><span>Sôi động</span></label>
       </div>
       <div id="panels"></div>
+      <div class="pad sync" data-k="home" hidden></div>
       <div class="pad" id="tops"></div>
       <div class="pad" id="test"><h2>Thử khóa màn hình</h2><p id="testText">Bấm phát một bài, khóa máy khoảng 2 phút rồi mở lại. Kết quả sẽ hiện ở đây.</p></div>
     </section>
@@ -45,6 +46,7 @@
       <div id="tools"><input id="q" type="search" placeholder="Tìm bài hát, ca sĩ" aria-label="Tìm trong thư viện" autocomplete="off"><select id="sort" aria-label="Sắp xếp"><option value="new">Mới thêm</option><option value="title">Tên bài</option><option value="artist">Ca sĩ</option><option value="plays">Nghe nhiều</option></select></div>
       <div id="rows"></div>
       <p id="store"></p>
+      <div class="sync" hidden></div>
       <p id="offline"></p>
     </section>
   </main>
@@ -74,6 +76,7 @@
 <script src="samples.js"></script>
 <script src="art.js"></script>
 <script src="tags.js"></script>
+<script src="drive.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

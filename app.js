@@ -178,11 +178,11 @@ const pop = h => { dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); };
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 function menu(id) {
   menuId = id; const s = byId(id);
-  pop(`<h2>${esc(s.title)}</h2><button class="it" data-a="soon">${I.next}Phát kế tiếp</button><button class="it" data-a="like" data-id="${esc(id)}">${liked(id) ? I.hearted : I.heart}${liked(id) ? 'Bỏ thích' : 'Thích'}</button>${st.lists.map(l => `<button class="it" data-a="put" data-l="${esc(l.id)}">${l.ids.includes(id) ? I.check : I.plus}${esc(l.name)}</button>`).join('')}<button class="it" data-a="newList" data-id="${esc(id)}">${I.plus}Thêm vào playlist mới</button>${s.src ? '' : `<button class="it" data-a="askDel">${svg('M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13')}Xóa khỏi máy này</button>`}`);
+  pop(`<h2>${esc(s.title)}</h2><button class="it" data-a="soon">${I.next}Phát kế tiếp</button><button class="it" data-a="like" data-id="${esc(id)}">${liked(id) ? I.hearted : I.heart}${liked(id) ? 'Bỏ thích' : 'Thích'}</button>${st.lists.map(l => `<button class="it" data-a="put" data-l="${esc(l.id)}">${l.ids.includes(id) ? I.check : I.plus}${esc(l.name)}</button>`).join('')}<button class="it" data-a="newList" data-id="${esc(id)}">${I.plus}Thêm vào playlist mới</button>${s.src ? '' : `<button class="it" data-a="askDel">${svg('M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13')}Xóa bài này</button>`}`);
 }
 function showQueue() { const i = queue.indexOf(st.cur), l = [...queue.slice(i), ...queue.slice(0, i)].slice(0, 60); pop(`<h2>Danh sách chờ</h2>${l.map(id => byId(id)).filter(Boolean).map((s, k) => `<button class="it" data-a="jump" data-id="${esc(s.id)}"${k ? '' : ' style="color:var(--accent);font-weight:600"'}>${esc(s.title)}</button>`).join('')}`); }
 function newList(id) { late = id; pop(`<h2>Tạo playlist</h2><form><input id="ln" maxlength="60" placeholder="Tên playlist" aria-label="Tên playlist" required autocomplete="off"><button class="solid">Tạo</button></form>`); $('#ln').focus(); }
-dlg.addEventListener('submit', e => { e.preventDefault(); const n = $('#ln').value.trim(); if (!n) return; const l = { id: 'l' + Date.now(), name: n, ids: late ? [late] : [] }; st.lists.push(l); save(); dlg.close(); if (!late) { view = 'lib'; list = l.id; } draw(); toast(`Đã tạo playlist ${n}`); });
+dlg.addEventListener('submit', e => { e.preventDefault(); const n = $('#ln').value.trim(); if (!n) return; const l = { id: 'l' + Date.now(), name: n, ids: late ? [late] : [] }; st.lists.push(l); save(); Drive.changed(); dlg.close(); if (!late) { view = 'lib'; list = l.id; } draw(); toast(`Đã tạo playlist ${n}`); });
 
 /* ---------- thêm nhạc ---------- */
 async function analyse(file) { // giải mã ở tần số thấp để nhẹ máy
@@ -195,18 +195,21 @@ async function analyse(file) { // giải mã ở tần số thấp để nhẹ m
 async function hueOf(pic) { const b = await createImageBitmap(pic), c = Art.make(24, 24), x = c.getContext('2d'); x.drawImage(b, 0, 0, 24, 24); const d = x.getImageData(0, 0, 24, 24).data, bins = Array(24).fill(0); let sat = 0;
   for (let i = 0; i < d.length; i += 4) { const [r, g, l] = [d[i], d[i + 1], d[i + 2]], M = Math.max(r, g, l), m = Math.min(r, g, l), q = M - m; if (!q) continue; const h = (M === r ? (g - l) / q + 6 : M === g ? (l - r) / q + 2 : (r - g) / q + 4) % 6; bins[h * 4 | 0] += q; sat += q / M; }
   const i = bins.indexOf(Math.max(...bins)); return { hue: i * 15 + 7, sat: Math.round(clamp(sat / 576 * 100, 8, 68)) }; }
+async function store(f, id, added = Date.now()) { // đọc thẻ, vẽ bìa rồi lưu một bài vào máy
+  const t = await readTags(f).catch(() => ({})), a = await analyse(f), m = f.name.replace(/\.[^.]+$/, '').replace(/_/g, ' ').split(' - ');
+  const s = { id, title: t.title || m.slice(m.length > 1 ? 1 : 0).join(' - '), artist: t.artist || (m.length > 1 ? m[0] : ''), album: t.album || '', size: f.size, added, ...a };
+  if (t.pic?.size) try { Object.assign(s, await hueOf(t.pic), { pic: t.pic }); } catch {}
+  await paint(s); const { url, ...keep } = s;
+  if (db) { await tx('files', 'readwrite', o => o.put(new Blob([f], { type: f.type || 'audio/mpeg' }), id)); await tx('songs', 'readwrite', o => o.put(keep)); } else mem.set(id, f);
+  songs.push(s); queue.push(id); moodKey = '';
+}
 async function addFiles(files) {
   files = [...files].filter(f => /^audio\//.test(f.type) || /\.(mp3|m4a|flac|aac|wav|ogg)$/i.test(f.name)); if (!files.length) return toast('Không có file nhạc nào trong số bạn chọn'); let ok = 0, bad = [], dup = 0;
   navigator.storage?.persist?.().catch(() => {});
   for (const [i, f] of files.entries()) {
     const id = `f${f.size}-${f.name}`; if (byId(id)) { dup++; continue; } toast(`Đang thêm ${i + 1}/${files.length}: ${f.name}`);
     try {
-      const t = await readTags(f).catch(() => ({})), a = await analyse(f), m = f.name.replace(/\.[^.]+$/, '').replace(/_/g, ' ').split(' - ');
-      const s = { id, title: t.title || m.slice(m.length > 1 ? 1 : 0).join(' - '), artist: t.artist || (m.length > 1 ? m[0] : ''), album: t.album || '', size: f.size, added: Date.now(), ...a };
-      if (t.pic?.size) try { Object.assign(s, await hueOf(t.pic), { pic: t.pic }); } catch {}
-      await paint(s); const { url, ...keep } = s;
-      if (db) { await tx('files', 'readwrite', o => o.put(new Blob([f], { type: f.type || 'audio/mpeg' }), id)); await tx('songs', 'readwrite', o => o.put(keep)); } else mem.set(id, f);
-      songs.push(s); queue.push(id); ok++; moodKey = '';
+      await store(f, id); Drive.added(id); ok++;
     } catch (e) { bad.push(e?.name === 'QuotaExceededError' ? `${f.name} (máy hết chỗ)` : f.name); }
   }
   if (ok) { view = 'lib'; list = 'all'; } draw();
@@ -217,6 +220,13 @@ addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', 
 
 /* ---------- thao tác ---------- */
 const openFull = on => { const f = $('#full'); f.classList.toggle('open', on); f.inert = !on; $('#app').inert = on; if (on) { full.set(cur()); full.move(progress()); if (st.hinted) $('#fullHint').style.opacity = 0; f.querySelector('[data-a=close]').focus({ preventScroll: true }); } else $('#barSong').focus({ preventScroll: true }); };
+async function drop(id, keepRefs) { // keepRefs: chỉ gỡ file trên máy này, giữ dấu yêu thích và playlist cho máy khác
+  if (st.cur === id && queue.length > 1) start(queue[(queue.indexOf(id) + 1) % queue.length], 0, want);
+  queue = queue.filter(x => x !== id); songs = songs.filter(s => s.id !== id);
+  if (!keepRefs) { st.likes = st.likes.filter(x => x !== id); for (const l of st.lists) l.ids = l.ids.filter(x => x !== id); delete st.plays[id]; }
+  save(); mem.delete(id); await tx('files', 'readwrite', o => o.delete(id)); await tx('songs', 'readwrite', o => o.delete(id));
+  if (!byId(st.cur)) st.cur = songs[0].id; moodKey = ''; mark();
+}
 const act = {
   view(b) { view = b.dataset.v; if (view === 'lib') list = 'all'; draw(); $('#main').scrollTop = 0; }, list(b) { view = 'lib'; list = b.dataset.l; draw(); },
   add: () => $('#file').click(), toggle, next: () => step(1), prev: () => step(-1), open: () => openFull(true), close: () => openFull(false), queue: showQueue,
@@ -224,12 +234,14 @@ const act = {
   playList() { const l = shown().map(s => s.id); l.length ? playFrom(l, st.shuffle ? l[Math.random() * l.length | 0] : l[0]) : toast('Danh sách này chưa có bài nào'); },
   shuffle() { st.shuffle = !st.shuffle; if (st.shuffle) mix(st.cur); else queue = songs.map(s => s.id).filter(id => queue.includes(id)); save(); warm(); sync(); toast(st.shuffle ? 'Đã bật trộn bài' : 'Đã tắt trộn bài'); },
   repeat() { st.repeat = { all: 'one', one: 'off', off: 'all' }[st.repeat]; save(); sync(); toast({ all: 'Lặp cả danh sách', one: 'Lặp một bài', off: 'Không lặp' }[st.repeat]); },
-  like(b) { const id = b.dataset.id || cur().id; st.likes = liked(id) ? st.likes.filter(x => x !== id) : [...st.likes, id]; save(); if (dlg.open) dlg.close(); draw(); },
+  like(b) { const id = b.dataset.id || cur().id; st.likes = liked(id) ? st.likes.filter(x => x !== id) : [...st.likes, id]; save(); Drive.changed(); if (dlg.open) dlg.close(); draw(); },
   menu: b => menu(b.dataset.id || cur().id), newList: b => newList(b.dataset.id),
   soon() { queue = queue.filter(x => x !== menuId || x === st.cur); if (menuId !== st.cur) queue.splice(queue.indexOf(st.cur) + 1, 0, menuId); dlg.close(); warm(); sync(); toast('Sẽ phát sau bài này'); },
-  put(b) { const l = st.lists.find(x => x.id === b.dataset.l), has = l.ids.includes(menuId); l.ids = has ? l.ids.filter(x => x !== menuId) : [...l.ids, menuId]; save(); dlg.close(); draw(); toast(has ? `Đã bỏ khỏi ${l.name}` : `Đã thêm vào ${l.name}`); },
-  askDel() { pop(`<h2>Xóa ${esc(byId(menuId).title)}?</h2><p>Bài này sẽ mất khỏi máy đang dùng. File gốc của bạn không bị ảnh hưởng.</p><div class="row" style="margin-top:18px"><button class="solid" data-a="del">Xóa</button><button class="it" data-a="shut">Giữ lại</button></div>`); }, shut: () => dlg.close(),
-  async del() { const id = menuId; dlg.close(); if (st.cur === id) { queue.length > 1 ? start(queue[(queue.indexOf(id) + 1) % queue.length], 0, want) : 0; } queue = queue.filter(x => x !== id); songs = songs.filter(s => s.id !== id); st.likes = st.likes.filter(x => x !== id); for (const l of st.lists) l.ids = l.ids.filter(x => x !== id); delete st.plays[id]; save(); mem.delete(id); await tx('files', 'readwrite', o => o.delete(id)); await tx('songs', 'readwrite', o => o.delete(id)); if (!byId(st.cur)) st.cur = songs[0].id; moodKey = ''; mark(); draw(); toast('Đã xóa'); }
+  put(b) { const l = st.lists.find(x => x.id === b.dataset.l), has = l.ids.includes(menuId); l.ids = has ? l.ids.filter(x => x !== menuId) : [...l.ids, menuId]; save(); Drive.changed(); dlg.close(); draw(); toast(has ? `Đã bỏ khỏi ${l.name}` : `Đã thêm vào ${l.name}`); },
+  askDel() { pop(`<h2>Xóa ${esc(byId(menuId).title)}?</h2><p>${Drive.on ? 'Nếu xóa khỏi mọi máy, bài này cũng vào thùng rác của Google Drive.' : 'Bài này sẽ mất khỏi máy đang dùng.'} File gốc của bạn không bị ảnh hưởng.</p><div class="row" style="margin-top:18px;flex-wrap:wrap">${Drive.on ? '<button class="solid" data-a="delAll">Xóa khỏi mọi máy</button><button class="solid" data-a="del">Chỉ xóa trên máy này</button>' : '<button class="solid" data-a="del">Xóa</button>'}<button class="it" data-a="shut">Giữ lại</button></div>`); }, shut: () => dlg.close(),
+  async del() { const id = menuId; dlg.close(); Drive.removed(id, false); await drop(id, Drive.on); draw(); toast('Đã xóa'); },
+  async delAll() { const id = menuId; dlg.close(); Drive.removed(id, true); await drop(id); draw(); toast('Đã xóa khỏi mọi máy'); },
+  sync: () => Drive.tap(), unsync() { Drive.off(); toast('Đã ngắt kết nối. Nhạc trên máy này vẫn còn.'); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) act[b.dataset.a]?.(b); });
 $('#q').addEventListener('input', () => { drawLib(); sync(); }); $('#sort').addEventListener('change', () => { drawLib(); sync(); });
@@ -251,13 +263,14 @@ addEventListener('keydown', e => {
 addEventListener('claude:export', e => e.detail.setRows?.('#rows', songs.map(s => ({ 'Bài hát': s.title, 'Ca sĩ': by(s), 'Thời lượng': mmss(s.dur) }))));
 
 /* ---------- khởi động ---------- */
-(async () => {
+if (!Drive.popup) (async () => {
   for (const [k, i] of [['shuffle', I.shuffle], ['prev', I.prev], ['next', I.next]]) for (const b of $$(`[data-a=${k}]`)) b.innerHTML = i;
   $('#fullMenu').innerHTML = I.more; $('#vol').value = st.vol; au.volume = st.vol / 100;
   const h = new Date().getHours(), [w, v] = h < 5 || h >= 22 ? ['Khuya rồi, bắt đầu từ những bài êm', 12] : h < 11 ? ['Buổi sáng, bắt đầu vừa phải', 45] : h < 18 ? ['Buổi chiều, bắt đầu có nhịp hơn', 70] : ['Buổi tối, bắt đầu nhẹ nhàng', 30]; $('#mood').value = v; $('#moodWhy').textContent = w;
   db = await openDB(); const mine = await tx('songs', 'readonly', o => o.getAll()).catch(() => null) || [];
   songs = [...SAMPLES, ...mine]; if (!byId(st.cur)) { st.cur = songs[0].id; st.pos = 0; } queue = songs.map(s => s.id);
   await Promise.all(songs.map(paint)); mark(); draw(); warm();
+  Drive.init({ st, save, draw, toast, store, drop, blobOf, has: id => !!byId(id), mine: () => songs.filter(s => !s.src) });
   document.fonts?.ready.then(() => hero.draw(true));
   if (self === top && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { $('#offline').textContent = 'App đã lưu xong trên máy này, mở được khi mất mạng.'; }).catch(() => { $('#offline').textContent = 'App chưa lưu được để mở khi mất mạng. Hãy mở lại lúc có mạng.'; });
 })();
