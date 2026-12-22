@@ -1,0 +1,11 @@
+# Ngân
+
+App nghe nhạc cá nhân, chạy trong trình duyệt và nghe được khi mất mạng. Nhạc người dùng thêm vào chỉ nằm trên máy của họ, không có trong kho này.
+
+Không cần build: mỗi lần push lên `main` là trang web cập nhật. Khi đổi bất kỳ file nào, tăng `V` trong `sw.js` để các máy đã cài tải bản mới.
+
+- `app.js`: phát nhạc, thư viện, playlist, màn hình khóa
+- `art.js`: vẽ tranh sơn mài từ độ to nhỏ của bài hát
+- `tags.js`: đọc tên bài và ảnh bìa từ MP3, M4A, FLAC
+- `samples.js`, `nhac/`: nhạc mẫu tạo bằng máy
+- `sw.js`: lưu app để mở khi mất mạng
