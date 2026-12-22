@@ -4,7 +4,7 @@
    - Bài yêu thích, playlist và danh sách bài đã xóa nằm trong ngan-dong-bo.json.
    - Không bao giờ xóa bài trên máy chỉ vì Drive thiếu bài đó; chỉ xóa khi người dùng đã chọn xóa khỏi mọi máy. */
 const Drive = (() => {
-  const CLIENT_ID = ''; // mã công khai, không phải mật khẩu
+  const CLIENT_ID = '177725633206-50k8ddkt1064t9e76k5b3nfg1pdms5fn.apps.googleusercontent.com'; // mã công khai, không phải mật khẩu
   const SCOPE = 'https://www.googleapis.com/auth/drive.file', API = 'https://www.googleapis.com/drive/v3/files', UP = 'https://www.googleapis.com/upload/drive/v3/files';
   const HOME = location.origin + location.pathname, KD = 'ngan.drive', KT = 'ngan.token', KS = 'ngan.login', RECENT = 6e5;
   const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
