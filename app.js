@@ -25,42 +25,42 @@ let songs = [], queue = [], view = 'home', list = 'all';
 const byId = id => songs.find(s => s.id === id);
 const cur = () => byId(st.cur) || songs[0];
 
-/* ---------- ảnh bìa ---------- */
-const toBlob = (c, q = .86) => new Promise(ok => c.toBlob(ok, 'image/jpeg', q));
-async function paint(s) { // bìa dọc 360x600, dùng lại ở mọi nơi
-  if (!s.art) s.art = await toBlob(Art.cover(s, 360, 600));
-  s.url = URL.createObjectURL(s.pic || s.art);
+/* ---------- poster ---------- */
+const keepSong = ({ url, lock, ...s }) => tx('songs', 'readwrite', o => o.put(s));
+async function paint(s) { // ảnh vuông dùng chung ở mọi danh sách
+  if (!s.tile) { s.tile = await Art.tile(s); delete s.art; s.lock = null; if (db && !s.src && byId(s.id)) keepSong(s).catch(() => {}); }
+  if (s.url) URL.revokeObjectURL(s.url); s.url = URL.createObjectURL(s.tile);
 }
-async function lockArt(s) { // ảnh vuông cho màn hình khóa
-  if (s.lock) return s.lock;
-  let c;
-  if (s.pic) { const b = await createImageBitmap(s.pic), m = Math.min(b.width, b.height); c = Art.make(512, 512); c.getContext('2d').drawImage(b, (b.width - m) / 2, (b.height - m) / 2, m, m, 0, 0, 512, 512); }
-  else c = Art.cover(s, 512, 512);
-  return s.lock = c.toDataURL('image/jpeg', .85);
+const lockArt = async s => s.lock ||= (await Art.square(s.pic || s.tile, 512)).toDataURL('image/jpeg', .85); // ảnh cho màn hình khóa
+async function setPoster(id, v, t = Date.now()) { // v là địa chỉ ảnh hoặc ảnh nhúng dạng data:
+  const r = await fetch(v); if (!r.ok) throw Error('Không tải được poster'); const pic = new Blob([await r.arrayBuffer()], { type: r.headers.get('content-type') || 'image/jpeg' }), tone = await Art.hueOf(pic), s = byId(id); if (!s) return;
+  Object.assign(s, tone, { pic, cov: { v, t }, tile: null }); await paint(s); if (db) await keepSong(s);
+  moodKey = ''; if (cur() === s) { hero.id = full.id = null; mark(); media(); } draw();
 }
-
-/* ---------- cảnh sơn mài: trăng đi theo bài hát ---------- */
-class Scene {
-  constructor(el, hz) { this.el = el; this.hz = hz; this.id = null; this.ro = new ResizeObserver(() => { clearTimeout(this.t); this.t = setTimeout(() => this.draw(true), 120); }); this.ro.observe(el); }
-  set(song) { if (song && song.id !== this.id) { this.song = song; this.draw(); } }
-  draw(force) {
-    const w = this.el.clientWidth, h = this.el.clientHeight, s = this.song; if (!w || !h || !s || (!force && this.id === s.id)) return;
-    if (force && this.id === s.id && this.w === w && this.h === h) return;
-    this.id = s.id; this.w = w; this.h = h; const k = Math.min(devicePixelRatio || 1, 2, 2200 / w), hz = this.hz(w, h); this.z = hz;
-    const mk = (fn, W = w, H = h) => { const c = Art.make(W * k, H * k); fn(c.getContext('2d'), c.width, c.height); return c; };
-    const d = this.d = Math.min(w * .62, h * .56, 400);
-    const a = mk((c, W, H) => Art.back(c, W, H, s, hz)), m = mk((c, W) => Art.moon(c, W, s), d, d), f = mk((c, W, H) => Art.front(c, W, H, s, false, hz)), l = mk((c, W, H) => Art.front(c, W, H, s, true, hz));
-    for (const c of [a, f, l]) c.className = 'fit'; m.style.width = m.style.height = d + 'px';
-    this.moon = m; this.lit = document.createElement('div'); this.lit.className = 'lit'; this.lit.append(l);
-    this.el.classList.remove('in'); this.el.replaceChildren(a, m, f, this.lit); this.lx = null; void this.el.offsetWidth; this.el.classList.add('in'); this.move(progress());
+let hunting = false;
+async function hunt() { // lần lượt tìm poster cho bài chưa có ảnh; kho ảnh giới hạn số lần hỏi mỗi phút
+  if (hunting || !navigator.onLine) return; hunting = true; let n = 0; st.tried ||= {};
+  try { for (const s of [...songs]) {
+    if (s.src || s.pic || st.tried[s.id] || !byId(s.id)) continue; const u = await Poster.match(s); st.tried[s.id] = 1; save();
+    if (u && byId(s.id) && !s.pic) { await setPoster(s.id, u); n++; } await new Promise(ok => setTimeout(ok, 3200));
+  } } catch {} // mất mạng thì lần sau tìm tiếp
+  hunting = false; if (n) { Drive.changed(); toast(`Đã tìm thấy poster cho ${n} bài`); }
+}
+const wide = matchMedia('(min-width:860px)');
+class Scene { // poster và vệt màu kéo ra từ mép của nó
+  constructor(el, side) { this.el = el; this.side = side; this.id = null; wide.addEventListener('change', () => { this.id = null; this.set(cur()); }); }
+  async set(s) {
+    if (!s || this.id === s.id) return; this.id = s.id; const u = URL.createObjectURL(s.pic || s.tile), img = new Image(); img.alt = ''; img.className = 'poster'; img.src = u;
+    try { await img.decode(); } catch {} if (this.id !== s.id) return URL.revokeObjectURL(u);
+    const nodes = [img]; if (img.naturalWidth) { const c = Art.pull(img, this.side()); c.className = 'pull'; nodes.unshift(c); }
+    this.el.classList.remove('in'); this.el.replaceChildren(...nodes); void this.el.offsetWidth; this.el.classList.add('in'); if (this.u) URL.revokeObjectURL(this.u); this.u = u;
   }
-  move(p) { if (!this.moon) return; const [x, y] = Art.arc(p, this.z); this.x = x; this.moon.style.transform = `translate3d(${x * this.w - this.d / 2}px,${y * this.h - this.d / 2}px,0)`; if (Math.abs(x - (this.lx ?? -1)) < .001) return; this.lx = x; const g = `linear-gradient(90deg,#000 ${(x * 100 - 9).toFixed(2)}%,#0000 ${(x * 100 + 3).toFixed(2)}%)`; this.lit.style.webkitMaskImage = g; this.lit.style.maskImage = g; }
 }
-const hero = new Scene($('#heroScene'), (w, h) => .52), full = new Scene($('#fullScene'), (w, h) => h < 560 ? .36 : w > h ? (h < 760 ? .42 : .54) : .5);
+const hero = new Scene($('#heroScene'), () => 'left'), full = new Scene($('#fullScene'), () => wide.matches ? 'right' : 'bottom');
 
 /* ---------- phát nhạc ---------- */
 const au = $('#au'), urls = new Map();
-let want = false, drag = null, loading = 0;
+let want = false, loading = 0;
 async function blobOf(s) {
   if (mem.has(s.id)) return mem.get(s.id);
   let b = await tx('files', 'readonly', o => o.get(s.id)).catch(() => null);
@@ -75,7 +75,7 @@ function warm() {
   for (const id of keep) { const s = byId(id); if (s) { ready(s).catch(() => {}); lockArt(s).catch(() => {}); } }
 }
 const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
-const progress = () => { const s = cur(), d = au.duration || s?.dur || 1; return clamp((drag ?? (au.dataset.id === s?.id ? au.currentTime : st.pos)) / d); };
+const progress = () => { const s = cur(), d = au.duration || s?.dur || 1; return clamp((au.dataset.id === s?.id ? au.currentTime : st.pos) / d); };
 function start(id, pos = 0, play = true) {
   const s = byId(id); if (!s) return; const my = ++loading; const same = st.cur === id; st.cur = id; st.pos = pos; want = play; save();
   const go = u => { if (my !== loading) return; au.dataset.id = id; au.src = u; if (pos) au.addEventListener('loadedmetadata', () => { au.currentTime = pos; }, { once: true }); if (want) kick(); warm(); };
@@ -94,10 +94,10 @@ function step(d, auto) {
   start(queue[(i + d + n) % n]);
 }
 function toggle() { const s = cur(); if (!s) return; if (want) { want = false; au.pause(); } else if (au.dataset.id === s.id) { want = true; kick(); } else start(s.id, st.pos); sync(); }
-au.addEventListener('ended', () => { if (!au.dataset.id) return; test.done(); if (st.repeat === 'one') { au.currentTime = 0; kick(); } else step(1, true); });
+au.addEventListener('ended', () => { if (!au.dataset.id) return; if (st.repeat === 'one') { au.currentTime = 0; kick(); } else step(1, true); });
 au.addEventListener('play', () => { if (au.dataset.id) { want = true; sync(); } });
 au.addEventListener('pause', () => { if (au.dataset.id && !au.ended && want && au.currentTime > 0 && au.readyState > 1) { want = false; sync(); } });
-au.addEventListener('timeupdate', () => { if (au.dataset.id === st.cur) { st.pos = au.currentTime; if (Math.abs(st.pos - (au.saved || 0)) > 4) { au.saved = st.pos; save(); place(); } } if (document.hidden) test.tick(); });
+au.addEventListener('timeupdate', () => { if (au.dataset.id === st.cur) { st.pos = au.currentTime; if (Math.abs(st.pos - (au.saved || 0)) > 4) { au.saved = st.pos; save(); place(); } } });
 au.addEventListener('loadedmetadata', () => { sync(); place(); });
 const seekTo = t => { t = clamp(t, 0, (au.duration || cur().dur) - .2); if (au.dataset.id === cur().id) au.currentTime = t; st.pos = t; frame(); place(); };
 
@@ -110,20 +110,7 @@ function media() {
 function place() { try { if (ms && au.duration > 0 && isFinite(au.duration)) ms.setPositionState({ duration: au.duration, position: Math.min(au.currentTime, au.duration), playbackRate: 1 }); } catch {} }
 if (ms) for (const [k, f] of Object.entries({ play: () => { if (!want) toggle(); }, pause: () => { if (want) toggle(); }, previoustrack: () => step(-1), nexttrack: () => step(1), seekto: e => seekTo(e.seekTime) })) try { ms.setActionHandler(k, f); } catch {}
 
-/* ---------- bài thử khóa màn hình ---------- */
-const test = {
-  t: null,
-  hide() { this.t = want && !au.paused ? { at: Date.now(), id: st.cur, last: au.currentTime, heard: 0, swaps: 0 } : null; },
-  tick() { const t = this.t; if (!t || !au.dataset.id) return; const d = au.currentTime - t.last; if (t.id === st.cur && d > 0) t.heard += d; t.id = st.cur; t.last = au.currentTime; },
-  done() { const t = this.t; if (!t) return; if (t.id === st.cur) t.heard += Math.max(0, au.duration - t.last); t.swaps++; t.id = null; t.last = 0; },
-  show() {
-    const t = this.t; if (!t) return; if (t.id === null) { t.id = st.cur; t.last = 0; } this.tick(); this.t = null; const wall = (Date.now() - t.at) / 1000; if (wall < 15) return;
-    const ok = t.heard / wall > .85, box = $('#test'); box.className = 'pad ' + (ok && t.swaps ? 'ok' : ok ? '' : 'bad');
-    $('#testText').textContent = ok && t.swaps ? `Đạt. App bị ẩn ${mmss(wall)}, nhạc chạy ${mmss(t.heard)} và tự chuyển ${t.swaps} bài.` : ok ? `Nhạc chạy đủ ${mmss(t.heard)} khi app bị ẩn, nhưng chưa tới lúc chuyển bài. Hãy khóa máy lâu hơn một bài để thử tiếp.` : `Chưa đạt. App bị ẩn ${mmss(wall)} nhưng nhạc chỉ chạy ${mmss(t.heard)}, tự chuyển ${t.swaps} bài. Hãy chụp dòng này gửi lại.`;
-    toast(ok ? 'Nhạc vẫn chạy khi app bị ẩn' : 'Nhạc bị ngắt khi app bị ẩn');
-  }
-};
-document.addEventListener('visibilitychange', () => { document.hidden ? test.hide() : (test.show(), loop()); save(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) loop(); save(); });
 
 /* ---------- vẽ giao diện ---------- */
 const by = s => s.artist || 'Không rõ ca sĩ';
@@ -134,7 +121,7 @@ function mark() { // đổi màu cả app theo bài
   hero.set(s); if ($('#full').classList.contains('open')) full.set(s);
   $('#heroTitle').textContent = $('#barTitle').textContent = $('#fullTitle').textContent = s.title;
   $('#heroBy').textContent = $('#barBy').textContent = $('#fullBy').textContent = by(s) + (s.album ? `, ${s.album}` : '');
-  $('#barArt').src = s.url; $('#fullPic').hidden = !s.pic; if (s.pic) $('#fullPic').src = s.url;
+  $('#barArt').src = s.url;
 }
 function sync() {
   const s = cur(); if (!s) return;
@@ -148,8 +135,8 @@ function sync() {
   frame(); loop();
 }
 function frame() {
-  const p = progress(), s = cur(); if (!s) return; if (view === 'home') hero.move(p); if ($('#full').classList.contains('open')) full.move(p);
-  $('#barLine').style.transform = `scaleX(${p})`; const t = mmss(p * (au.duration || s.dur)); if ($('#tNow').textContent !== t) { $('#tNow').textContent = t; $('#seek').value = p * 1000; $('#seek').setAttribute('aria-valuetext', t); }
+  const p = progress(), s = cur(); if (!s) return; 
+  $('#barLine').style.transform = `scaleX(${p})`; const t = mmss(p * (au.duration || s.dur)); if ($('#tNow').textContent !== t) { $('#tNow').textContent = t; $('#seek').value = p * 1000; $('#seek').style.setProperty('--p', p * 100 + '%'); $('#seek').setAttribute('aria-valuetext', t); }
 }
 let raf = 0; function loop() { cancelAnimationFrame(raf); if (want && !document.hidden) raf = requestAnimationFrame(() => { frame(); loop(); }); }
 
@@ -169,7 +156,7 @@ function drawLib() {
   const mine = songs.filter(s => !s.src), mb = mine.reduce((a, s) => a + (s.size || 0), 0) / 1e6;
   $('#store').textContent = mine.length ? `${mine.length} bài của bạn, chiếm ${mb.toFixed(0)} MB trên máy này.` : 'Sáu bài đầu tiên là nhạc mẫu. Bấm Thêm nhạc để đưa bài của bạn vào.';
 }
-function draw() { $('#home').hidden = view !== 'home'; $('#lib').hidden = view !== 'lib'; for (const b of $$('#nav>[data-v]')) b.classList.toggle('sel', b.dataset.v === view); drawLib(); if (view === 'home') { drawPanels(); drawTops(); hero.draw(); } sync(); }
+function draw() { $('#home').hidden = view !== 'home'; $('#lib').hidden = view !== 'lib'; for (const b of $$('#nav>[data-v]')) b.classList.toggle('sel', b.dataset.v === view); drawLib(); if (view === 'home') { drawPanels(); drawTops(); } sync(); }
 let tt; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 3200); }
 
 /* ---------- hộp thoại ---------- */
@@ -178,11 +165,21 @@ const pop = h => { dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); };
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 function menu(id) {
   menuId = id; const s = byId(id);
-  pop(`<h2>${esc(s.title)}</h2><button class="it" data-a="soon">${I.next}Phát kế tiếp</button><button class="it" data-a="like" data-id="${esc(id)}">${liked(id) ? I.hearted : I.heart}${liked(id) ? 'Bỏ thích' : 'Thích'}</button>${st.lists.map(l => `<button class="it" data-a="put" data-l="${esc(l.id)}">${l.ids.includes(id) ? I.check : I.plus}${esc(l.name)}</button>`).join('')}<button class="it" data-a="newList" data-id="${esc(id)}">${I.plus}Thêm vào playlist mới</button>${s.src ? '' : `<button class="it" data-a="askDel">${svg('M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13')}Xóa bài này</button>`}`);
+  pop(`<h2>${esc(s.title)}</h2><button class="it" data-a="soon">${I.next}Phát kế tiếp</button><button class="it" data-a="like" data-id="${esc(id)}">${liked(id) ? I.hearted : I.heart}${liked(id) ? 'Bỏ thích' : 'Thích'}</button>${st.lists.map(l => `<button class="it" data-a="put" data-l="${esc(l.id)}">${l.ids.includes(id) ? I.check : I.plus}${esc(l.name)}</button>`).join('')}<button class="it" data-a="newList" data-id="${esc(id)}">${I.plus}Thêm vào playlist mới</button>${s.src ? '' : `<button class="it" data-a="poster">${svg('M4 4h16v16H4zM4 16l5-5 4 4 3-3 4 4M15 8.5h.01')}Đổi poster</button><button class="it" data-a="askDel">${svg('M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13')}Xóa bài này</button>`}`);
 }
 function showQueue() { const i = queue.indexOf(st.cur), l = [...queue.slice(i), ...queue.slice(0, i)].slice(0, 60); pop(`<h2>Danh sách chờ</h2>${l.map(id => byId(id)).filter(Boolean).map((s, k) => `<button class="it" data-a="jump" data-id="${esc(s.id)}"${k ? '' : ' style="color:var(--accent);font-weight:600"'}>${esc(s.title)}</button>`).join('')}`); }
 function newList(id) { late = id; pop(`<h2>Tạo playlist</h2><form><input id="ln" maxlength="60" placeholder="Tên playlist" aria-label="Tên playlist" required autocomplete="off"><button class="solid">Tạo</button></form>`); $('#ln').focus(); }
-dlg.addEventListener('submit', e => { e.preventDefault(); const n = $('#ln').value.trim(); if (!n) return; const l = { id: 'l' + Date.now(), name: n, ids: late ? [late] : [] }; st.lists.push(l); save(); Drive.changed(); dlg.close(); if (!late) { view = 'lib'; list = l.id; } draw(); toast(`Đã tạo playlist ${n}`); });
+function posterBox(id) {
+  const s = byId(id); menuId = id; pop(`<h2>Poster của ${esc(s.title)}</h2><form id="pf"><input id="pq" type="search" value="${esc(Poster.term(s))}" aria-label="Tên bài và ca sĩ" autocomplete="off"><button class="solid">Tìm</button></form><div id="found"></div><button class="it" data-a="ownPic">${I.plus}Chọn ảnh từ máy</button>`); findPosters();
+}
+async function findPosters() {
+  const box = $('#found'), q = $('#pq').value.trim(); if (!q) return; box.textContent = 'Đang tìm';
+  try { const l = [...new Map((await Poster.search(q)).map(x => [x.url, x])).values()]; if (!box.isConnected) return; box.innerHTML = l.map(x => `<button data-a="usePic" data-u="${esc(x.url)}"><img src="${esc(x.url.replace('1000x1000bb', '300x300bb'))}" alt=""><span>${esc(x.title)}</span><small>${esc(x.artist)}</small></button>`).join('') || 'Không thấy poster nào. Thử gõ ngắn hơn, hoặc chọn ảnh từ máy.'; }
+  catch (e) { if (box.isConnected) box.textContent = e instanceof TypeError ? 'Cần có mạng để tìm poster.' : e.message; }
+}
+const usePoster = async (id, v) => { dlg.close(); try { await setPoster(id, v); Drive.changed(); toast('Đã đổi poster'); } catch { toast('Không dùng được ảnh này'); } };
+$('#pic').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (f) try { usePoster(menuId, (await Art.square(f, 640)).toDataURL('image/jpeg', .84)); } catch { toast('Không đọc được ảnh này'); } });
+dlg.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'pf') return findPosters(); const n = $('#ln').value.trim(); if (!n) return; const l = { id: 'l' + Date.now(), name: n, ids: late ? [late] : [] }; st.lists.push(l); save(); Drive.changed(); dlg.close(); if (!late) { view = 'lib'; list = l.id; } draw(); toast(`Đã tạo playlist ${n}`); });
 
 /* ---------- thêm nhạc ---------- */
 async function analyse(file) { // giải mã ở tần số thấp để nhẹ máy
@@ -192,15 +189,12 @@ async function analyse(file) { // giải mã ở tần số thấp để nhẹ m
   const lo = Math.min(...e), hi = Math.max(...e) || 1, rms = Math.sqrt(all / (d.length / 2));
   return { dur: a.duration, env: e.map(v => +((v - lo) / (hi - lo || 1)).toFixed(2)), energy: +clamp(rms * 2.4 + z / (d.length / 2) * 1.2 - .1).toFixed(2) };
 }
-async function hueOf(pic) { const b = await createImageBitmap(pic), c = Art.make(24, 24), x = c.getContext('2d'); x.drawImage(b, 0, 0, 24, 24); const d = x.getImageData(0, 0, 24, 24).data, bins = Array(24).fill(0); let sat = 0;
-  for (let i = 0; i < d.length; i += 4) { const [r, g, l] = [d[i], d[i + 1], d[i + 2]], M = Math.max(r, g, l), m = Math.min(r, g, l), q = M - m; if (!q) continue; const h = (M === r ? (g - l) / q + 6 : M === g ? (l - r) / q + 2 : (r - g) / q + 4) % 6; bins[h * 4 | 0] += q; sat += q / M; }
-  const i = bins.indexOf(Math.max(...bins)); return { hue: i * 15 + 7, sat: Math.round(clamp(sat / 576 * 100, 8, 68)) }; }
 async function store(f, id, added = Date.now()) { // đọc thẻ, vẽ bìa rồi lưu một bài vào máy
   const t = await readTags(f).catch(() => ({})), a = await analyse(f), m = f.name.replace(/\.[^.]+$/, '').replace(/_/g, ' ').split(' - ');
   const s = { id, title: t.title || m.slice(m.length > 1 ? 1 : 0).join(' - '), artist: t.artist || (m.length > 1 ? m[0] : ''), album: t.album || '', size: f.size, added, ...a };
-  if (t.pic?.size) try { Object.assign(s, await hueOf(t.pic), { pic: t.pic }); } catch {}
-  await paint(s); const { url, ...keep } = s;
-  if (db) { await tx('files', 'readwrite', o => o.put(new Blob([f], { type: f.type || 'audio/mpeg' }), id)); await tx('songs', 'readwrite', o => o.put(keep)); } else mem.set(id, f);
+  if (t.pic?.size) try { Object.assign(s, await Art.hueOf(t.pic), { pic: t.pic }); } catch {}
+  await paint(s);
+  if (db) { await tx('files', 'readwrite', o => o.put(new Blob([f], { type: f.type || 'audio/mpeg' }), id)); await keepSong(s); } else mem.set(id, f);
   songs.push(s); queue.push(id); moodKey = '';
 }
 async function addFiles(files) {
@@ -212,14 +206,14 @@ async function addFiles(files) {
       await store(f, id); Drive.added(id); ok++;
     } catch (e) { bad.push(e?.name === 'QuotaExceededError' ? `${f.name} (máy hết chỗ)` : f.name); }
   }
-  if (ok) { view = 'lib'; list = 'all'; } draw();
+  if (ok) { view = 'lib'; list = 'all'; hunt(); } draw();
   toast([ok && `Đã thêm ${ok} bài`, dup && `${dup} bài đã có sẵn`, bad.length && `Không đọc được: ${bad.join(', ')}`].filter(Boolean).join('. ') + (ok && !db ? '. Trình duyệt này không cho lưu, tải lại trang sẽ mất' : ''));
 }
 $('#file').addEventListener('change', e => { addFiles(e.target.files).finally(() => { e.target.value = ''; }); });
 addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files); });
 
 /* ---------- thao tác ---------- */
-const openFull = on => { const f = $('#full'); f.classList.toggle('open', on); f.inert = !on; $('#app').inert = on; if (on) { full.set(cur()); full.move(progress()); if (st.hinted) $('#fullHint').style.opacity = 0; f.querySelector('[data-a=close]').focus({ preventScroll: true }); } else $('#barSong').focus({ preventScroll: true }); };
+const openFull = on => { const f = $('#full'); f.classList.toggle('open', on); f.inert = !on; $('#app').inert = on; if (on) { full.set(cur()); f.querySelector('[data-a=close]').focus({ preventScroll: true }); } else $('#barSong').focus({ preventScroll: true }); };
 async function drop(id, keepRefs) { // keepRefs: chỉ gỡ file trên máy này, giữ dấu yêu thích và playlist cho máy khác
   if (st.cur === id && queue.length > 1) start(queue[(queue.indexOf(id) + 1) % queue.length], 0, want);
   queue = queue.filter(x => x !== id); songs = songs.filter(s => s.id !== id);
@@ -238,6 +232,7 @@ const act = {
   menu: b => menu(b.dataset.id || cur().id), newList: b => newList(b.dataset.id),
   soon() { queue = queue.filter(x => x !== menuId || x === st.cur); if (menuId !== st.cur) queue.splice(queue.indexOf(st.cur) + 1, 0, menuId); dlg.close(); warm(); sync(); toast('Sẽ phát sau bài này'); },
   put(b) { const l = st.lists.find(x => x.id === b.dataset.l), has = l.ids.includes(menuId); l.ids = has ? l.ids.filter(x => x !== menuId) : [...l.ids, menuId]; save(); Drive.changed(); dlg.close(); draw(); toast(has ? `Đã bỏ khỏi ${l.name}` : `Đã thêm vào ${l.name}`); },
+  poster: () => posterBox(menuId), usePic: b => usePoster(menuId, b.dataset.u), ownPic: () => $('#pic').click(),
   askDel() { pop(`<h2>Xóa ${esc(byId(menuId).title)}?</h2><p>${Drive.on ? 'Nếu xóa khỏi mọi máy, bài này cũng vào thùng rác của Google Drive.' : 'Bài này sẽ mất khỏi máy đang dùng.'} File gốc của bạn không bị ảnh hưởng.</p><div class="row" style="margin-top:18px;flex-wrap:wrap">${Drive.on ? '<button class="solid" data-a="delAll">Xóa khỏi mọi máy</button><button class="solid" data-a="del">Chỉ xóa trên máy này</button>' : '<button class="solid" data-a="del">Xóa</button>'}<button class="it" data-a="shut">Giữ lại</button></div>`); }, shut: () => dlg.close(),
   async del() { const id = menuId; dlg.close(); Drive.removed(id, false); await drop(id, Drive.on); draw(); toast('Đã xóa'); },
   async delAll() { const id = menuId; dlg.close(); Drive.removed(id, true); await drop(id); draw(); toast('Đã xóa khỏi mọi máy'); },
@@ -248,14 +243,10 @@ $('#q').addEventListener('input', () => { drawLib(); sync(); }); $('#sort').addE
 $('#mood').addEventListener('input', () => { $('#moodWhy').textContent = 'Kéo để đổi, các bài hợp nhất đứng trước'; drawPanels(); sync(); });
 $('#vol').addEventListener('input', e => { st.vol = +e.target.value; au.volume = st.vol / 100; save(); });
 $('#seek').addEventListener('input', e => seekTo(e.target.value / 1000 * (au.duration || cur().dur)));
-const pad = $('#seekPad'), tip = $('#tip');
-const at = e => clamp((e.clientX / innerWidth - .17) / .66) * (au.duration || cur().dur);
-const showTip = () => { tip.hidden = false; tip.textContent = mmss(drag); const x = clamp(full.x * innerWidth, 36, innerWidth - 36); tip.style.left = x + 'px'; tip.style.top = innerHeight * full.z * .86 + 'px'; };
-pad.addEventListener('pointerdown', e => { pad.setPointerCapture(e.pointerId); drag = at(e); frame(); showTip(); });
-pad.addEventListener('pointermove', e => { if (drag != null) { drag = at(e); frame(); showTip(); } });
-pad.addEventListener('pointerup', () => { if (drag == null) return; const t = drag; drag = null; tip.hidden = true; seekTo(t); if (!st.hinted) { st.hinted = true; save(); $('#fullHint').style.opacity = 0; } });
-pad.addEventListener('pointercancel', () => { drag = null; tip.hidden = true; frame(); });
-{ const h = $('#fullHead'); let p = null; h.addEventListener('pointerdown', e => { p = [e.clientX, e.clientY]; }); addEventListener('pointerup', e => { if (!p) return; const x = e.clientX - p[0], y = e.clientY - p[1]; p = null; if (y > 60 && y > Math.abs(x)) openFull(false); else if (Math.abs(x) > 60) step(x < 0 ? 1 : -1); }); }
+{ // vuốt: xuống để đóng, ngang để đổi bài
+  let p = null; for (const h of [$('#fullHead'), $('#fullScene')]) h.addEventListener('pointerdown', e => { p = [e.clientX, e.clientY]; });
+  addEventListener('pointercancel', () => { p = null; }); addEventListener('pointerup', e => { if (!p) return; const x = e.clientX - p[0], y = e.clientY - p[1]; p = null; if (y > 60 && y > Math.abs(x)) openFull(false); else if (Math.abs(x) > 60) step(x < 0 ? 1 : -1); });
+}
 addEventListener('keydown', e => {
   if (e.target.matches('input:not([type=range]),select') || dlg.open || e.ctrlKey || e.metaKey || e.altKey) return; const range = e.target.type === 'range';
   const f = { ' ': () => e.target.closest('button') ? null : (toggle(), 1), ArrowRight: () => range ? 0 : (seekTo(st.pos + 5), 1), ArrowLeft: () => range ? 0 : (seekTo(st.pos - 5), 1), n: () => step(1), p: () => step(-1), l: () => act.like({ dataset: {} }), Escape: () => $('#full').classList.contains('open') && openFull(false) }[e.key]; if (f && f()) e.preventDefault();
@@ -270,8 +261,8 @@ if (!Drive.popup) (async () => {
   db = await openDB(); const mine = await tx('songs', 'readonly', o => o.getAll()).catch(() => null) || [];
   songs = [...SAMPLES, ...mine]; if (!byId(st.cur)) { st.cur = songs[0].id; st.pos = 0; } queue = songs.map(s => s.id);
   await Promise.all(songs.map(paint)); mark(); draw(); warm();
-  Drive.init({ st, save, draw, toast, store, drop, blobOf, has: id => !!byId(id), mine: () => songs.filter(s => !s.src) });
-  document.fonts?.ready.then(() => hero.draw(true));
+  Drive.init({ st, save, draw, toast, store, drop, blobOf, setPoster, cov: id => byId(id)?.cov, has: id => !!byId(id), mine: () => songs.filter(s => !s.src) });
+  setTimeout(hunt, 4000); addEventListener('online', hunt);
   if (self === top && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { $('#offline').textContent = 'App đã lưu xong trên máy này, mở được khi mất mạng.'; }).catch(() => { $('#offline').textContent = 'App chưa lưu được để mở khi mất mạng. Hãy mở lại lúc có mạng.'; });
 })();
 }

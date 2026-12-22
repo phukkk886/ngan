@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Ngân</title>
-<meta name="claude:search" content="Ngân is a personal offline-style music player in Vietnamese, laid out like Spotify with home, library, playlists and a full-screen player. Every song paints its own Vietnamese lacquer landscape from its loudness, and a mosaic moon crosses the ridges to show playback progress. Listen to six sample tracks, add your own MP3, M4A or FLAC files, and test lock-screen playback.">
+<meta name="claude:search" content="Ngân is a personal offline-style music player in Vietnamese, laid out like Spotify with home, library, playlists and a full-screen player. The screen is built around each song's cover art, with colors pulled from its edges.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0a1420">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -19,7 +19,7 @@
 <div id="app">
   <nav id="nav" aria-label="Chính">
     <p id="mark">Ngân</p>
-    <button data-a="view" data-v="home"><svg viewBox="0 0 24 24"><path d="M2 18 8 9l4 5 4-7 6 11"/><circle cx="8" cy="4.5" r="2"/></svg>Trang chủ</button>
+    <button data-a="view" data-v="home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Trang chủ</button>
     <button data-a="view" data-v="lib"><svg viewBox="0 0 24 24"><path d="M4 4v16M9 4v16M14 5l5 15"/></svg>Thư viện</button>
     <button data-a="add"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>Thêm nhạc</button>
     <div id="side"></div>
@@ -38,7 +38,6 @@
       <div id="panels"></div>
       <div class="pad sync" data-k="home" hidden></div>
       <div class="pad" id="tops"></div>
-      <div class="pad" id="test"><h2>Thử khóa màn hình</h2><p id="testText">Bấm phát một bài, khóa máy khoảng 2 phút rồi mở lại. Kết quả sẽ hiện ở đây.</p></div>
     </section>
     <section id="lib" class="pad" hidden>
       <div class="head"><h1 id="libTitle">Thư viện</h1><button class="solid" data-a="playList">Phát</button></div>
@@ -59,11 +58,10 @@
 </div>
 <div id="full" role="dialog" aria-label="Đang phát" inert>
   <div class="scene" id="fullScene"></div>
-  <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Vị trí trong bài">
-  <div id="seekPad"></div><output id="tip" hidden></output>
-  <header><button data-a="close" aria-label="Đóng"><svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg></button><span id="fullHint">Kéo mặt trăng để tua</span><button data-a="queue" aria-label="Danh sách chờ"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h10M18 12v7m0 0 3-3m-3 3-3-3"/></svg></button></header>
+  <header><button data-a="close" aria-label="Đóng"><svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg></button><button data-a="queue" aria-label="Danh sách chờ"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h10M18 12v7m0 0 3-3m-3 3-3-3"/></svg></button></header>
   <div id="fullBox">
-    <div id="fullHead"><img id="fullPic" alt="" hidden><div><h2 id="fullTitle"></h2><p id="fullBy"></p></div><button data-a="like" id="fullLike"></button><button data-a="menu" id="fullMenu" aria-label="Thêm lựa chọn"></button></div>
+    <div id="fullHead"><div><h2 id="fullTitle"></h2><p id="fullBy"></p></div><button data-a="like" id="fullLike"></button><button data-a="menu" id="fullMenu" aria-label="Thêm lựa chọn"></button></div>
+    <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Vị trí trong bài">
     <div id="times"><span id="tNow">0:00</span><span id="tEnd"></span></div>
     <div class="ctl"><button data-a="shuffle" aria-label="Trộn bài"></button><button data-a="prev" aria-label="Bài trước"></button><button data-a="toggle" class="big" aria-label="Phát"></button><button data-a="next" aria-label="Bài tiếp"></button><button data-a="repeat" aria-label="Lặp lại"></button></div>
     <button id="nextUp" data-a="queue"></button>
@@ -72,10 +70,12 @@
 <dialog id="dlg"></dialog>
 <div id="toast" role="status"></div>
 <input id="file" type="file" multiple accept="audio/*,.mp3,.m4a,.flac,.aac,.wav" hidden>
+<input id="pic" type="file" accept="image/*" hidden>
 <audio id="au" preload="auto"></audio>
 <script src="samples.js"></script>
 <script src="art.js"></script>
 <script src="tags.js"></script>
+<script src="poster.js"></script>
 <script src="drive.js"></script>
 <script src="app.js"></script>
 </body>

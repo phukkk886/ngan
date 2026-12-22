@@ -1,7 +1,7 @@
 /* Đồng bộ qua Google Drive của người dùng.
    - Quyền drive.file: app chỉ thấy file do chính nó tạo, không đọc được phần còn lại của Drive.
    - Mỗi bài là một file nhạc bình thường trong thư mục "Ngân". Mã bài (f<cỡ>-<tên>) suy ra từ chính file đó.
-   - Bài yêu thích, playlist và danh sách bài đã xóa nằm trong ngan-dong-bo.json.
+   - Bài yêu thích, playlist và danh sách bài đã xóa và poster đã chọn nằm trong ngan-dong-bo.json.
    - Không bao giờ xóa bài trên máy chỉ vì Drive thiếu bài đó; chỉ xóa khi người dùng đã chọn xóa khỏi mọi máy. */
 const Drive = (() => {
   const CLIENT_ID = '177725633206-50k8ddkt1064t9e76k5b3nfg1pdms5fn.apps.googleusercontent.com'; // mã công khai, không phải mật khẩu
@@ -71,9 +71,10 @@ const Drive = (() => {
     const b = base || { likes: [], lists: [] }, ids = [...new Set([...far.lists, ...st.lists].map(l => l.id))], get = (o, id) => o.lists.find(l => l.id === id);
     const lists = ids.map(id => { const m = get(st, id), o = get(b, id), f = get(far, id); if (!m) return f; if (!f) return m; return { id, name: o && m.name !== o.name ? m.name : f.name, ids: mix(m.ids, o?.ids || [], f.ids) }; });
     const gone = { ...far.gone }; for (const [id, t] of Object.entries(d.gone)) gone[id] = Math.max(t, gone[id] || 0);
-    return { likes: mix(st.likes, b.likes, far.likes), lists, gone };
+    const pics = { ...far.pics }; for (const [id, p] of Object.entries(st.pics)) if (p.t > (pics[id]?.t || 0)) pics[id] = p; for (const id in pics) if (gone[id] > pics[id].t) delete pics[id];
+    return { likes: mix(st.likes, b.likes, far.likes), lists, gone, pics };
   }
-  const clean = o => ({ likes: o?.likes || [], lists: (o?.lists || []).map(({ id, name, ids }) => ({ id, name, ids })), gone: o?.gone || {} });
+  const clean = o => ({ likes: o?.likes || [], lists: (o?.lists || []).map(({ id, name, ids }) => ({ id, name, ids })), gone: o?.gone || {}, pics: o?.pics || {} });
   const copy = o => JSON.parse(JSON.stringify(o));
 
   async function work() {
@@ -86,12 +87,12 @@ const Drive = (() => {
     const states = of('state').map(f => f.id); if (!states.length && d.file) states.push(d.file);
     let far = null;
     for (const id of states) { let s; try { s = clean(await (await call(`${API}/${id}?alt=media`)).json()); } catch (e) { if (e.code !== 'gone') throw e; if (id === d.file) d.file = ''; continue; } far = far ? merge(s, null, far) : s; }
-    const all2 = far || clean(), now = merge(clean(app.st), far ? d.base : null, all2);
+    const all2 = far || clean(), mine = Object.fromEntries(app.mine().filter(s => s.cov).map(s => [s.id, s.cov])), now = merge(clean({ ...app.st, pics: mine }), far ? d.base : null, all2);
     app.st.likes = copy(now.likes); app.st.lists = copy(now.lists); app.save(); d.gone = now.gone;
     const text = JSON.stringify(now), main = far && (of('state')[0]?.id || d.file);
     if (!far || text !== JSON.stringify(all2) || states.length > 1) d.file = await put(main ? {} : { name: 'ngan-dong-bo.json', parents: [d.folder], appProperties: { ngan: 'state' } }, new Blob([text], { type: 'application/json' }), main || '');
     else d.file = main;
-    d.base = copy(now); keep();
+    d.base = copy({ likes: now.likes, lists: now.lists }); keep();
     for (const id of states) if (id !== d.file) await json(`${API}/${id}`, 'PATCH', { trashed: true });
 
     // 2. bài đã chọn xóa khỏi mọi máy
@@ -99,6 +100,8 @@ const Drive = (() => {
     const songs = new Map();
     for (const f of of('song')) { if (d.gone[idOf(f)] > Date.parse(f.createdTime)) await json(`${API}/${f.id}`, 'PATCH', { trashed: true }); else if (!songs.has(idOf(f))) songs.set(idOf(f), f); }
     app.draw();
+    const poster = async id => { const p = now.pics[id]; if (p && app.has(id) && p.t > (app.cov(id)?.t || 0)) await app.setPoster(id, p.v, p.t).catch(() => {}); }; // lỗi thì lần sau thử lại
+    for (const id in now.pics) await poster(id);
 
     // 3. tải về bài máy này chưa có
     const down = [...songs].filter(([id]) => !app.has(id) && !d.skip.includes(id) && !d.bad.includes(id)); let got = 0, sent = 0, i = 0;
@@ -107,7 +110,7 @@ const Drive = (() => {
       const b = await (await call(`${API}/${f.id}?alt=media`)).blob().catch(() => { throw fail('net'); });
       if (b.size !== +f.size) throw fail('net');
       if (app.has(id) || d.gone[id] > Date.parse(f.createdTime)) continue; // vừa được thêm tay hoặc vừa bị xóa trong lúc tải
-      try { await app.store(new File([b], f.name, { type: b.type }), id, Date.parse(f.createdTime)); got++; app.draw(); }
+      try { await app.store(new File([b], f.name, { type: b.type }), id, Date.parse(f.createdTime)); await poster(id); got++; app.draw(); }
       catch (e) { if (e?.name === 'QuotaExceededError') throw fail('disk'); d.bad.push(id); keep(); }
     }
 
