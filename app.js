@@ -47,6 +47,7 @@ class Scene {
     const w = this.el.clientWidth, h = this.el.clientHeight, s = this.song; if (!w || !h || !s || (!force && this.id === s.id)) return;
     if (force && this.id === s.id && this.w === w && this.h === h) return;
     this.id = s.id; this.w = w; this.h = h; const k = Math.min(devicePixelRatio || 1, 2, 2200 / w), hz = this.hz(w, h); this.z = hz;
+    if (Art.scene) { this.lx = null; this.el.classList.remove('in'); const { nodes, move } = Art.scene(this.el, w, h, s, k); this.moon = null; this.go = move; this.el.replaceChildren(...nodes); void this.el.offsetWidth; this.el.classList.add('in'); return this.move(progress()); }
     const mk = (fn, W = w, H = h) => { const c = Art.make(W * k, H * k); fn(c.getContext('2d'), c.width, c.height); return c; };
     const d = this.d = Math.min(w * .62, h * .56, 400);
     const a = mk((c, W, H) => Art.back(c, W, H, s, hz)), m = mk((c, W) => Art.moon(c, W, s), d, d), f = mk((c, W, H) => Art.front(c, W, H, s, false, hz)), l = mk((c, W, H) => Art.front(c, W, H, s, true, hz));
@@ -54,7 +55,7 @@ class Scene {
     this.moon = m; this.lit = document.createElement('div'); this.lit.className = 'lit'; this.lit.append(l);
     this.el.classList.remove('in'); this.el.replaceChildren(a, m, f, this.lit); this.lx = null; void this.el.offsetWidth; this.el.classList.add('in'); this.move(progress());
   }
-  move(p) { if (!this.moon) return; const [x, y] = Art.arc(p, this.z); this.x = x; this.moon.style.transform = `translate3d(${x * this.w - this.d / 2}px,${y * this.h - this.d / 2}px,0)`; if (Math.abs(x - (this.lx ?? -1)) < .001) return; this.lx = x; const g = `linear-gradient(90deg,#000 ${(x * 100 - 9).toFixed(2)}%,#0000 ${(x * 100 + 3).toFixed(2)}%)`; this.lit.style.webkitMaskImage = g; this.lit.style.maskImage = g; }
+  move(p) { if (this.go) { this.x = this.go(p); return; } if (!this.moon) return; const [x, y] = Art.arc(p, this.z); this.x = x; this.moon.style.transform = `translate3d(${x * this.w - this.d / 2}px,${y * this.h - this.d / 2}px,0)`; if (Math.abs(x - (this.lx ?? -1)) < .001) return; this.lx = x; const g = `linear-gradient(90deg,#000 ${(x * 100 - 9).toFixed(2)}%,#0000 ${(x * 100 + 3).toFixed(2)}%)`; this.lit.style.webkitMaskImage = g; this.lit.style.maskImage = g; }
 }
 const hero = new Scene($('#heroScene'), (w, h) => .52), full = new Scene($('#fullScene'), (w, h) => h < 560 ? .36 : w > h ? (h < 760 ? .42 : .54) : .5);
 

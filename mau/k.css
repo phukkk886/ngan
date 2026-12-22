@@ -1,0 +1,13 @@
+/* Khảm trai */
+#hero{height:min(74vh,640px)}
+#hero::after{content:"";position:absolute;inset:46% 0 0;background:linear-gradient(transparent,var(--bg) 78%);pointer-events:none}#heroText{z-index:1}
+#heroTitle{font-size:clamp(50px,7.4vw,104px);font-stretch:62.5%;line-height:.98}#heroBy{margin-top:8px}
+#full::after{inset:52% 0 0;opacity:1}
+#fullTitle{font-size:clamp(46px,5.4vw,72px);font-stretch:62.5%;line-height:1}
+.big{background:linear-gradient(135deg,#fff,color-mix(in oklab,var(--accent),#fff 20%) 45%,#f7e3c4 75%,#fff)}
+.solid{background:none;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.panel{height:320px;border-radius:0!important;border-right:1px solid var(--line)}#panels{gap:0}
+.panel b{font-size:26px;font-stretch:62.5%}
+.panel.cur::after{border:0;box-shadow:inset 0 -4px 0 var(--accent)}
+.song img,#barArt{border-radius:50%;width:52px;height:52px;object-position:85% 30%}
+@media(min-width:860px){#hero::after{display:none}#heroText{bottom:auto;top:50%;transform:translateY(-50%);max-width:46%}}
