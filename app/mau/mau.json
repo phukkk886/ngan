@@ -1,0 +1,186 @@
+{
+ "albums": {
+  "Mưa qua ô cửa": "bia-1.webp",
+  "Đèn cuối hẻm": "bia-2.webp",
+  "Tháng Tư chưa ngủ": "bia-4.webp",
+  "Khung hình thứ 180": "bia-3.webp"
+ },
+ "songs": [
+  {
+   "file": "mua-qua-o-cua.mp3",
+   "title": "Mưa qua ô cửa",
+   "artist": "Nhà Bên Suối",
+   "album": "Mưa qua ô cửa",
+   "no": 1,
+   "dur": 88,
+   "tags": [
+    "Piano",
+    "Không lời"
+   ],
+   "moods": [
+    "Buồn",
+    "Nhẹ nhàng"
+   ],
+   "energy": 1,
+   "instrumental": true,
+   "bpm": 66,
+   "year": 2021
+  },
+  {
+   "file": "trang-sach-gap-do.mp3",
+   "title": "Trang sách gấp dở",
+   "artist": "Nhà Bên Suối",
+   "album": "Mưa qua ô cửa",
+   "no": 2,
+   "dur": 70,
+   "tags": [
+    "Piano",
+    "Không lời"
+   ],
+   "moods": [
+    "Nhẹ nhàng"
+   ],
+   "energy": 1,
+   "instrumental": true,
+   "bpm": 104,
+   "year": 2021
+  },
+  {
+   "file": "den-cuoi-hem.mp3",
+   "title": "Đèn cuối hẻm",
+   "artist": "Hẻm 19",
+   "album": "Đèn cuối hẻm",
+   "no": 1,
+   "dur": 74,
+   "tags": [
+    "Lofi",
+    "Học bài",
+    "Không lời"
+   ],
+   "moods": [
+    "Nhẹ nhàng"
+   ],
+   "energy": 2,
+   "instrumental": true,
+   "bpm": 78,
+   "year": 2023
+  },
+  {
+   "file": "duong-ve-luc-22-gio.mp3",
+   "title": "Đường về lúc 22 giờ",
+   "artist": "Hẻm 19",
+   "album": "Đèn cuối hẻm",
+   "no": 2,
+   "dur": 77,
+   "tags": [
+    "Synth",
+    "Không lời"
+   ],
+   "moods": [
+    "Tò mò"
+   ],
+   "energy": 2,
+   "instrumental": true,
+   "bpm": 100,
+   "year": 2023
+  },
+  {
+   "file": "thang-tu-chua-ngu.mp3",
+   "title": "Tháng Tư chưa ngủ",
+   "artist": "Lam Kỳ",
+   "album": "Tháng Tư chưa ngủ",
+   "no": 1,
+   "dur": 82,
+   "tags": [
+    "Ballad"
+   ],
+   "moods": [
+    "Day dứt"
+   ],
+   "energy": 2,
+   "instrumental": false,
+   "bpm": 72,
+   "year": 2022,
+   "lrc": "[ti:Tháng Tư chưa ngủ]\n[00:00.00]\n[00:26.67]Tháng Tư chưa ngủ, phố còn sáng đèn\n[00:33.33]Mình ngồi đếm mấy chuyến xe qua\n[00:40.00]Điều ước gấp lại trong trang vở cũ\n[00:46.67]Gió đọc giùm từng chữ hôm qua\n[00:53.33]Những ngày rất đỗi bình thường ấy\n[01:00.00]Hóa ra là những ngày mình nhớ nhau\n[01:06.67]Gặp gỡ giữa mùa mưa rất vội\n[01:13.33]Mà nghe trong lòng yên rất lâu"
+  },
+  {
+   "file": "buc-thu-dai.mp3",
+   "title": "Bức thư dài gửi cho những buổi chiều không ai kịp trả lời",
+   "artist": "Lam Kỳ",
+   "album": "Tháng Tư chưa ngủ",
+   "no": 2,
+   "dur": 76,
+   "tags": [
+    "Guitar",
+    "Không lời"
+   ],
+   "moods": [
+    "Buồn",
+    "Day dứt"
+   ],
+   "energy": 1,
+   "instrumental": true,
+   "bpm": 88,
+   "year": 2022
+  },
+  {
+   "file": "khung-hinh-180.mp3",
+   "title": "Khung hình thứ 180",
+   "artist": "Hẻm 19",
+   "album": "Khung hình thứ 180",
+   "no": 1,
+   "dur": 76,
+   "tags": [
+    "Dựng video",
+    "Không lời"
+   ],
+   "moods": [
+    "Căng thẳng"
+   ],
+   "energy": 3,
+   "instrumental": true,
+   "bpm": 126,
+   "year": 2024
+  },
+  {
+   "file": "cat-canh.mp3",
+   "title": "Cắt cảnh",
+   "artist": "Hẻm 19",
+   "album": "Khung hình thứ 180",
+   "no": 2,
+   "dur": 55,
+   "tags": [
+    "Dựng video",
+    "Bộ gõ",
+    "Không lời"
+   ],
+   "moods": [
+    "Căng thẳng",
+    "Vui"
+   ],
+   "energy": 3,
+   "instrumental": true,
+   "bpm": 140,
+   "year": 2024
+  },
+  {
+   "file": "san-thuong-nhieu-gio.mp3",
+   "title": "Sân thượng nhiều gió",
+   "artist": "Hẻm 19",
+   "album": "Khung hình thứ 180",
+   "no": 3,
+   "dur": 75,
+   "tags": [
+    "Bossa",
+    "Không lời"
+   ],
+   "moods": [
+    "Vui"
+   ],
+   "energy": 2,
+   "instrumental": true,
+   "bpm": 96,
+   "year": 2024
+  }
+ ]
+}

@@ -11,3 +11,7 @@ Không cần build: mỗi lần push lên `main` là trang web cập nhật. Khi
 - `tags.js`: đọc tên bài và ảnh bìa từ MP3, M4A, FLAC
 - `samples.js`, `nhac/`: nhạc mẫu tạo bằng máy
 - `sw.js`: lưu app để mở khi mất mạng
+
+## Bản mới
+
+Thư mục `app/` là Ngân bản mới, đã build sẵn, chạy ở `/ngan/app/`. Bản cũ ở gốc giữ nguyên và chạy song song.
